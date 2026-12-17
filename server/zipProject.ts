@@ -12,6 +12,8 @@ const EXCLUDED_DIRS = new Set([
   'node_modules',
   'dist',
   'dev-dist',
+  'release',
+  'electron-build',
   '.git',
   '.vite',
   '.playwright-cli',

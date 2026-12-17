@@ -1,0 +1,48 @@
+name: Crear programa para Windows (.exe)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Instalar dependencias del proyecto
+        run: |
+          npm install
+          npm install --save ffmpeg-static@^5.2.0
+
+      - name: Compilar interfaz web
+        run: npm run build
+
+      - name: Compilar servidor local para Electron
+        run: npx esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=electron-build/server.mjs
+
+      - name: Instalar Electron y empacador Windows
+        run: npm install --no-save electron@^35.0.0 electron-builder@^26.0.0
+
+      - name: Generar VozLocal.exe
+        run: npx electron-builder --win --config electron-builder.yml
+
+      - name: Subir programa descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: VozLocal-Windows-Programa
+          path: release/*.exe
+          if-no-files-found: error

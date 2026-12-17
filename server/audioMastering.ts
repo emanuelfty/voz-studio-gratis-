@@ -20,16 +20,24 @@ export interface AudioKeepInterval {
   end: number;
 }
 
-let ffmpegAvailableCache: boolean | null = null;
+let ffmpegAvailableCache: { bin: string; available: boolean } | null = null;
+
+function getFfmpegBin(): string {
+  return process.env.FFMPEG_PATH || 'ffmpeg';
+}
 
 export async function isFfmpegAvailable(): Promise<boolean> {
-  if (ffmpegAvailableCache !== null) return ffmpegAvailableCache;
-  ffmpegAvailableCache = await new Promise<boolean>((resolve) => {
-    const proc = spawn('ffmpeg', ['-version']);
+  const bin = getFfmpegBin();
+  if (ffmpegAvailableCache && ffmpegAvailableCache.bin === bin) {
+    return ffmpegAvailableCache.available;
+  }
+  const available = await new Promise<boolean>((resolve) => {
+    const proc = spawn(bin, ['-version']);
     proc.on('error', () => resolve(false));
     proc.on('close', (code) => resolve(code === 0));
   });
-  return ffmpegAvailableCache;
+  ffmpegAvailableCache = { bin, available };
+  return available;
 }
 
 /**
@@ -172,7 +180,7 @@ async function detectAudioSilences(
   inputPath: string
 ): Promise<{ totalDuration: number; silences: SilenceInterval[] }> {
   return await new Promise((resolve) => {
-    const proc = spawn('ffmpeg', [
+    const proc = spawn(getFfmpegBin(), [
       '-hide_banner',
       '-i',
       inputPath,
@@ -267,7 +275,7 @@ export async function masterVoiceMp3(
     ffmpegArgs.push('-ar', '44100', '-ac', '1', '-b:a', '128k', '-f', 'mp3', 'pipe:1');
 
     return await new Promise<{ buffer: Buffer; mastered: boolean }>((resolve) => {
-      const proc = spawn('ffmpeg', ffmpegArgs);
+      const proc = spawn(getFfmpegBin(), ffmpegArgs);
 
       const outChunks: Buffer[] = [];
       const timeout = setTimeout(() => {

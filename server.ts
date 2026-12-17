@@ -4,7 +4,6 @@ import type { Request, Response } from 'express';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createServer as createViteServer } from 'vite';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { GoogleGenAI } from '@google/genai';
 import { encodeWavBufferToMp3 } from './server/mp3Encoder.ts';
@@ -23,7 +22,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const isProduction = process.env.NODE_ENV === 'production';
-const PORT = isProduction ? Number(process.env.PORT) || 3000 : 3000;
+const rawPort = process.env.PORT !== undefined ? Number(process.env.PORT) : 3000;
+const PORT = isProduction ? (Number.isFinite(rawPort) ? rawPort : 3000) : 3000;
+const HOST = process.env.VOZLOCAL_HOST || '0.0.0.0';
 
 // Audio TTS requires v1beta when using Gemini TTS models.
 const audioAi = process.env.GEMINI_API_KEY
@@ -162,7 +163,7 @@ async function synthesizeWithGemini(
   return Buffer.concat(mp3Parts);
 }
 
-async function startServer() {
+export async function startServer() {
   const app = express();
   const httpServer = http.createServer(app);
   app.use(express.json({ limit: '2mb' }));
@@ -251,12 +252,13 @@ async function startServer() {
   });
 
   if (isProduction) {
-    const distDir = path.resolve(__dirname, 'dist');
+    const distDir = process.env.VOZLOCAL_DIST_DIR || path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
     app.get('/{*path}', (_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   } else {
+    const { createServer: createViteServer } = await import('vite');
     const disableHmr = process.env.DISABLE_HMR === 'true';
     const vite = await createViteServer({
       server: {
@@ -271,12 +273,21 @@ async function startServer() {
     app.use(vite.middlewares);
   }
 
-  httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`VozLocal server running on http://localhost:${PORT}`);
+  const boundPort = await new Promise<number>((resolve) => {
+    httpServer.listen(PORT, HOST, () => {
+      const addr = httpServer.address();
+      const actualPort = typeof addr === 'object' && addr ? addr.port : PORT;
+      console.log(`VozLocal server running on http://localhost:${actualPort}`);
+      resolve(actualPort);
+    });
   });
+
+  return { app, httpServer, port: boundPort };
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start VozLocal server:', err);
-  process.exit(1);
-});
+if (process.env.VOZLOCAL_NO_AUTOSTART !== '1') {
+  startServer().catch((err) => {
+    console.error('Failed to start VozLocal server:', err);
+    process.exit(1);
+  });
+}

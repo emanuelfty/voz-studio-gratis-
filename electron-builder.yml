@@ -1,0 +1,35 @@
+appId: com.vozlocal.studio
+productName: VozLocal
+extraMetadata:
+  main: electron/main.mjs
+directories:
+  output: release
+files:
+  - dist/**/*
+  - electron/**/*
+  - electron-build/**/*
+  - public/pwa-512x512.png
+  - public/icon.svg
+  - package.json
+  - node_modules/**/*
+asar: true
+asarUnpack:
+  - "**/node_modules/ffmpeg-static/**"
+win:
+  icon: public/pwa-512x512.png
+  target:
+    - target: portable
+      arch:
+        - x64
+    - target: nsis
+      arch:
+        - x64
+portable:
+  artifactName: VozLocal-Portable.exe
+nsis:
+  artifactName: VozLocal-Instalador.exe
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: VozLocal
