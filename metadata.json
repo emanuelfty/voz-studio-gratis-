@@ -1,0 +1,6 @@
+{
+  "name": "VozLocal",
+  "description": "Generador local de audio MP3 de texto a voz natural con historial y acceso desde el escritorio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
